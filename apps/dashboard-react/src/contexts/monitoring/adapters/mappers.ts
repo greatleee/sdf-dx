@@ -1,12 +1,14 @@
-import type { zLineStateSnapshot, zOeeReading } from "@sdf/contracts/zod";
+import type { zLineStateSnapshot, zOeeReading, zProductionLine } from "@sdf/contracts/zod";
 
 import type { LineStateSnapshot } from "../domain/line-state";
 import type { OeeReading } from "../domain/oee";
+import type { ProductionLine } from "../domain/production-line";
 
 /** Boundary shapes = the output of the generated Zod schemas (ADR-0028). Adapters parse the
  *  wire into these, then map to the domain types below. Kept separate from the domain (§3). */
 type WireLineStateSnapshot = ReturnType<typeof zLineStateSnapshot.parse>;
 type WireOeeReading = ReturnType<typeof zOeeReading.parse>;
+type WireProductionLine = ReturnType<typeof zProductionLine.parse>;
 
 /**
  * Map a boundary-parsed Line-state frame to the frontend domain type.
@@ -29,5 +31,15 @@ export function oeeReadingFromWire(wire: WireOeeReading): OeeReading {
     performance: wire.performance,
     quality: wire.quality,
     observedAt: wire.observedAt,
+  };
+}
+
+/** Map a boundary-parsed Production Line to the frontend domain type. */
+export function productionLineFromWire(wire: WireProductionLine): ProductionLine {
+  return {
+    id: wire.id,
+    name: wire.name,
+    factoryId: wire.factoryId,
+    isa95Role: wire.isa95Role,
   };
 }

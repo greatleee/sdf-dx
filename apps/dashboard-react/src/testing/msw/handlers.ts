@@ -6,6 +6,16 @@ import { http, HttpResponse } from "msw";
  * dashboard falls back to polling these endpoints. Shapes match the OpenAPI contract.
  */
 export const handlers = [
+  http.get("/api/v1/lines", () =>
+    HttpResponse.json([
+      {
+        id: "00000000-0000-0000-0000-000000000000",
+        name: "Line A",
+        factoryId: "22222222-2222-4222-8222-222222222222",
+        isa95Role: "PRODUCTION_LINE",
+      },
+    ]),
+  ),
   http.get("/api/v1/lines/:lineId/state", ({ params }) =>
     HttpResponse.json({
       lineId: String(params.lineId),
