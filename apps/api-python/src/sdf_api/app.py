@@ -22,8 +22,10 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, FastAPI, HTTPException
+from sdf_contracts.openapi.sdf_openapi_models import Isa95Role as Isa95RoleDTO
 from sdf_contracts.openapi.sdf_openapi_models import LineStateSnapshot as LineStateDTO
 from sdf_contracts.openapi.sdf_openapi_models import OeeReading as OeeDTO
+from sdf_contracts.openapi.sdf_openapi_models import ProductionLine as ProductionLineDTO
 from sdf_contracts.openapi.sdf_openapi_models import State as StateDTO
 from sdf_contracts.openapi.sdf_openapi_models import Window as WindowDTO
 
@@ -38,6 +40,9 @@ from sdf_api.contexts.monitoring.application.queries import (
 from sdf_api.contexts.monitoring.domain.read_models import OeeWindow
 from sdf_api.contexts.monitoring.ports.line_state import LineStateReader
 from sdf_api.contexts.monitoring.ports.oee import OeeReader
+from sdf_api.contexts.topology.adapters.db import PgProductionLineReader
+from sdf_api.contexts.topology.application.queries import ListLines, TopologyQueries
+from sdf_api.contexts.topology.ports.production_line import ProductionLineReader
 from sdf_api.shared_kernel.ids import LineId
 
 log = logging.getLogger("sdf_api")
@@ -46,9 +51,22 @@ _POLL_INTERVAL_S = 1.0
 _PROBE_TIMEOUT_S = 2.0
 
 
-def _make_router(queries: LineQueries) -> APIRouter:
+def _make_router(queries: LineQueries, topology: TopologyQueries) -> APIRouter:
     """Build the read API router, mapping domain results to generated DTOs."""
     router = APIRouter(prefix="/api/v1")
+
+    @router.get("/lines", response_model=list[ProductionLineDTO])
+    async def list_lines() -> list[ProductionLineDTO]:
+        summaries = await topology.list_lines(ListLines())
+        return [
+            ProductionLineDTO(
+                id=summary.line_id.value,
+                name=summary.name,
+                factoryId=summary.factory_id.value,
+                isa95Role=Isa95RoleDTO(summary.isa95_role),
+            )
+            for summary in summaries
+        ]
 
     @router.get("/lines/{line_id}/state", response_model=LineStateDTO)
     async def get_line_state(line_id: UUID) -> LineStateDTO:
@@ -146,7 +164,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     states: LineStateReader = PgLineStateReader(pool)
     oees: OeeReader = PgOeeReader(pool)
     queries = LineQueries(states, oees)
-    app.include_router(_make_router(queries))
+    lines: ProductionLineReader = PgProductionLineReader(pool)
+    topology = TopologyQueries(lines)
+    app.include_router(_make_router(queries, topology))
 
     broadcaster = LineStateBroadcaster()
     register_ws(app, broadcaster)
