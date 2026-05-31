@@ -6,6 +6,7 @@ import type { OeeWindow } from "../domain/oee";
  * live feed overwrites via `setQueryData` (ADR-0029).
  */
 export const monitoringKeys = {
+  availableLines: () => ["monitoring", "availableLines"] as const,
   lineState: (lineId: string) => ["monitoring", "lineState", lineId] as const,
   lineOee: (lineId: string, window: OeeWindow) =>
     ["monitoring", "lineOee", lineId, window] as const,

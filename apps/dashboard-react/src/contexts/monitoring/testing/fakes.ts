@@ -1,7 +1,9 @@
 import type { LineStateSnapshot } from "../domain/line-state";
 import type { OeeReading } from "../domain/oee";
+import type { ProductionLine } from "../domain/production-line";
 import type { LineStateFeed, LineStateFeedHandlers } from "../ports/line-state-feed";
 import type { LineStateReader } from "../ports/line-state-reader";
+import type { LinesReader } from "../ports/lines-reader";
 import type { MonitoringAdapters } from "../ports/monitoring-adapters";
 import type { OeeReader } from "../ports/oee-reader";
 
@@ -20,6 +22,15 @@ const DEFAULT_OEE: OeeReading = {
   quality: 0.93,
   observedAt: "2026-05-22T00:00:00Z",
 };
+
+const DEFAULT_LINES: ProductionLine[] = [
+  {
+    id: "00000000-0000-0000-0000-000000000000",
+    name: "Line A",
+    factoryId: "22222222-2222-4222-8222-222222222222",
+    isa95Role: "PRODUCTION_LINE",
+  },
+];
 
 /**
  * In-memory reader; no IO. Satisfies both read ports. Rejects a `lineId`/`window` it has no seed
@@ -45,6 +56,15 @@ class FakeMonitoringReader implements LineStateReader, OeeReader {
       return Promise.reject(new Error(`no oee seed for lineId=${lineId}, window=${window}`));
     }
     return Promise.resolve(this.oee);
+  }
+}
+
+/** In-memory line catalog; no IO. Returns its seeded list, mirroring the real adapter's array. */
+class FakeLinesReader implements LinesReader {
+  constructor(public lines: ProductionLine[]) {}
+
+  listLines(): Promise<ProductionLine[]> {
+    return Promise.resolve(this.lines);
   }
 }
 
@@ -82,10 +102,13 @@ export interface FakeMonitoringAdapters extends MonitoringAdapters {
 export function createFakeMonitoringAdapters(seed?: {
   state?: LineStateSnapshot;
   oee?: OeeReading;
+  lines?: ProductionLine[];
 }): FakeMonitoringAdapters {
   const feed = new FakeLineStateFeed();
   const reader = new FakeMonitoringReader(seed?.state ?? DEFAULT_STATE, seed?.oee ?? DEFAULT_OEE);
+  const linesReader = new FakeLinesReader(seed?.lines ?? DEFAULT_LINES);
   return {
+    linesReader,
     lineStateReader: reader,
     oeeReader: reader,
     lineStateFeed: feed,

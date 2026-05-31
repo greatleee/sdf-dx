@@ -1,6 +1,11 @@
 import type React from "react";
 
-import { useLineOee, useLineState, useSelectedLineId } from "@/contexts/monitoring";
+import {
+  useAvailableLines,
+  useLineOee,
+  useLineState,
+  useSelectedLineId,
+} from "@/contexts/monitoring";
 
 import { LineStatePill } from "./LineStatePill";
 import { OeeGauge } from "./OeeGauge";
@@ -31,11 +36,12 @@ function AsyncSlot<T>({
 }
 
 /**
- * The Phase-1 dashboard for a single Line: live Line state (WS-fed, polling fallback) + OEE.
- * Pure view — it reads data through application hooks and renders; no IO, no business rules (§7).
+ * The live Line state + OEE for one resolved Line. Split out of {@link LineDashboard} so its
+ * per-line hooks only run once a `lineId` is known — React hooks must be called unconditionally,
+ * so the conditional ("do we have a line yet?") is the parent's mount decision, not a branch
+ * inside a hook list (§7). Pure view: reads through application hooks, renders; no IO (§7).
  */
-export function LineDashboard(): React.JSX.Element {
-  const lineId = useSelectedLineId();
+function LineView({ lineId }: { lineId: string }): React.JSX.Element {
   const { snapshot, isError: stateError, live } = useLineState(lineId);
   const { reading, isError: oeeError } = useLineOee(lineId, "5m");
 
@@ -76,4 +82,35 @@ export function LineDashboard(): React.JSX.Element {
       </div>
     </section>
   );
+}
+
+/**
+ * The Phase-1 dashboard: resolves which Line to show (URL `?lineId=` > first available line),
+ * then renders {@link LineView} for it. While the line catalog is still loading it shows a
+ * placeholder; a catalog transport failure or an empty catalog get their own messages. Pure
+ * view — it reads data through application hooks and renders; no IO, no business rules (§7).
+ */
+export function LineDashboard(): React.JSX.Element {
+  const lineId = useSelectedLineId();
+  const { lines, isError: linesError } = useAvailableLines();
+
+  if (lineId !== undefined) return <LineView lineId={lineId} />;
+  if (linesError) {
+    return (
+      <p className="text-sm text-rose-600" data-testid="lines-error">
+        Lines unavailable
+      </p>
+    );
+  }
+  // `lineId === undefined` with no error means: catalog still loading, or loaded but empty.
+  // `useSelectedLineId` returns a line id whenever the catalog is non-empty, so undefined here
+  // after a successful load implies an empty catalog (§7 — derived-state read, no business rule).
+  if (lines !== undefined && lines.length === 0) {
+    return (
+      <p className="text-slate-500" data-testid="no-lines">
+        No lines available
+      </p>
+    );
+  }
+  return <p className="text-slate-500">Loading…</p>;
 }

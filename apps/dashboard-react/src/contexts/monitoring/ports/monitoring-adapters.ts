@@ -1,5 +1,6 @@
 import type { LineStateFeed } from "./line-state-feed";
 import type { LineStateReader } from "./line-state-reader";
+import type { LinesReader } from "./lines-reader";
 import type { OeeReader } from "./oee-reader";
 
 /**
@@ -9,6 +10,7 @@ import type { OeeReader } from "./oee-reader";
  * factory can name it without importing upward into `application/`.
  */
 export interface MonitoringAdapters {
+  linesReader: LinesReader;
   lineStateReader: LineStateReader;
   oeeReader: OeeReader;
   lineStateFeed: LineStateFeed;
